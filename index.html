@@ -268,7 +268,7 @@
       <div class="summary-card" id="summary-cooking"><div class="summary-count" id="cnt-cooking">0</div><div class="summary-label">調理中</div></div>
       <div class="summary-card" id="summary-ready"><div class="summary-count" id="cnt-ready">0</div><div class="summary-label">お渡し待ち</div></div>
     </div>
-    <div class="refresh-btn" style="text-align:center;cursor:default;">🔄 3秒ごとに自動更新中</div>
+    <div class="refresh-btn" style="text-align:center;cursor:default;">🔄 30秒ごとに自動更新中</div>
     <div id="orders-list">
       <div class="empty-orders"><div class="empty-emoji">⚾</div><div class="empty-text">まだ注文がありません</div></div>
     </div>
@@ -653,7 +653,7 @@ function switchView(view) {
   if (autoRefreshTimer) clearInterval(autoRefreshTimer);
   if (view==='owner') {
     loadOrders();
-    autoRefreshTimer = setInterval(loadOrders, 3000);
+    autoRefreshTimer = setInterval(loadOrders, 30000);
   } else if (view==='calendar') {
     loadCalendar();
   }
