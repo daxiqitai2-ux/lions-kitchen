@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🐷 子豚体重管理</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+/* ── リセット・ベース ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; background: #f5f5f3; color: #1a1a18; min-height: 100vh; }
+
+/* ── カラー変数 ── */
+:root {
+  --green:      #1D9E75;
+  --green-dark: #0F6E56;
+  --green-pale: #E1F5EE;
+  --green-text: #085041;
+  --border:     rgba(0,0,0,0.1);
+  --border-md:  rgba(0,0,0,0.18);
+  --bg:         #ffffff;
+  --bg2:        #f5f5f3;
+  --text:       #1a1a18;
+  --text2:      #6b6b66;
+  --radius:     8px;
+  --radius-lg:  12px;
+}
+@media (prefers-color-scheme: dark) {
+  body { background: #1a1a18; color: #e8e6de; }
+  :root {
+    --border:    rgba(255,255,255,0.1);
+    --border-md: rgba(255,255,255,0.18);
+    --bg:        #262622;
+    --bg2:       #1a1a18;
+    --text:      #e8e6de;
+    --text2:     #888780;
+  }
+}
+
+/* ── トップバー ── */
+#topbar {
+  background: var(--green-dark);
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.5rem;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+#topbar .brand { display: flex; align-items: center; gap: 10px; }
+#topbar .brand-name { font-size: 16px; font-weight: 500; color: #fff; }
+#topbar .badge { font-size: 11px; color: #9FE1CB; background: rgba(255,255,255,0.15); padding: 2px 8px; border-radius: 10px; }
+#topbar .actions { display: flex; gap: 8px; }
+#topbar button {
+  background: rgba(255,255,255,0.15);
+  border: none;
+  border-radius: var(--radius);
+  height: 34px;
+  cursor: pointer;
+  color: #fff;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+}
+#topbar button:hover { background: rgba(255,255,255,0.25); }
+#topbar .btn-icon { width: 34px; padding: 0; justify-content: center; }
+
+/* ── タブバー ── */
+#tabbar {
+  background: var(--bg);
+  border-bottom: 0.5px solid var(--border);
+  padding: 0 1.5rem;
+  display: flex;
+  gap: 4px;
+  position: sticky;
+  top: 52px;
+  z-index: 40;
+}
+#tabbar button {
+  padding: 12px 16px;
+  font-size: 13px;
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text2);
+  font-weight: 400;
+  transition: color 0.15s;
+}
+#tabbar button.active { border-bottom-color: var(--green); color: var(--green); font-weight: 500; }
+
+/* ── コンテンツ ── */
+#content { max-width: 720px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+
+/* ── フォーム要素 ── */
+input, select, textarea {
+  height: 36px;
+  padding: 0 10px;
+  border: 0.5px solid var(--border-md);
+  border-radius: var(--radius);
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--text);
+  width: 100%;
+  font-family: inherit;
+}
+input:focus, select:focus { outline: none; box-shadow: 0 0 0 2px rgba(29,158,117,0.2); border-color: var(--green); }
+
+/* ── ボタン ── */
+.btn-primary {
+  background: var(--green);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  padding: 0 16px;
+  height: 36px;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+}
+.btn-primary:hover { background: var(--green-dark); }
+.btn-secondary {
+  background: none;
+  border: 0.5px solid var(--border-md);
+  border-radius: var(--radius);
+  padding: 0 12px;
+  height: 36px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+}
+.btn-secondary:hover { background: var(--bg2); }
+.btn-sm { height: 30px; padding: 0 10px; font-size: 12px; }
+.btn-ghost {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  color: var(--text2);
+  border-radius: var(--radius);
+  display: inline-flex;
+  align-items: center;
+  font-family: inherit;
+}
+.btn-ghost:hover { color: var(--text); background: var(--bg2); }
+
+/* ── カード ── */
+.card {
+  background: var(--bg);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.25rem;
+}
+
+/* ── 豚房グリッド ── */
+.pen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+.pen-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; cursor: pointer; transition: border-color 0.15s; }
+.pen-card:hover { border-color: var(--border-md); }
+.pen-card.selected { border: 2px solid var(--green); }
+.pen-avg { font-size: 24px; font-weight: 500; color: var(--green); }
+.pen-avg span { font-size: 13px; color: var(--text2); font-weight: 400; }
+.pen-add { border: 0.5px dashed var(--border-md) !important; background: none !important; color: var(--text2) !important; justify-content: center; width: 100%; font-size: 14px; }
+.pen-add:hover { border-color: var(--green) !important; color: var(--green) !important; }
+
+/* ── メトリクス ── */
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+.metric { background: var(--bg2); border-radius: var(--radius); padding: 0.75rem 1rem; }
+.metric-label { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+.metric-value { font-size: 22px; font-weight: 500; }
+.metric-unit { font-size: 13px; color: var(--text2); font-weight: 400; }
+
+/* ── バッジ ── */
+.badge-green { font-size: 12px; color: var(--green-text); background: var(--green-pale); padding: 2px 8px; border-radius: 8px; }
+
+/* ── 子豚行 ── */
+.piglet-row { display: grid; grid-template-columns: 1fr auto auto auto auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 0.5px solid var(--border); }
+.piglet-row:last-child { border-bottom: none; }
+
+/* ── モーダル ── */
+#modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+}
+#modal-overlay.open { display: flex; }
+#modal-box {
+  background: var(--bg);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  width: 340px;
+  max-width: 92vw;
+  border: 0.5px solid var(--border);
+}
+.modal-title { font-size: 16px; font-weight: 500; margin-bottom: 1rem; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1rem; }
+.form-group { margin-bottom: 12px; }
+.form-label { font-size: 12px; color: var(--text2); display: block; margin-bottom: 4px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+
+/* ── トースト ── */
+#toast {
+  display: none;
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--text);
+  color: var(--bg);
+  padding: 10px 20px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  z-index: 300;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ── ローディング ── */
+.spinner {
+  display: inline-block;
+  width: 14px; height: 14px;
+  border: 2px solid var(--border-md);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-row { text-align: center; padding: 1.5rem; color: var(--text2); font-size: 13px; }
+
+/* ── グラフ ── */
+.chart-wrap { position: relative; width: 100%; }
+
+/* ── 最近の記録 ── */
+.record-row { display: grid; grid-template-columns: 1fr 80px 100px; padding: 6px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; }
+
+/* ── 履歴リスト ── */
+.history-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 0.5px solid var(--border); }
+.history-scroll { max-height: 300px; overflow-y: auto; margin-top: 0.5rem; }
+
+/* ── セクション ── */
+.section { display: none; }
+.section.active { display: block; }
+
+/* ── レスポンシブ ── */
+@media (max-width: 480px) {
+  #content { padding: 1rem 0.75rem 4rem; }
+  .piglet-row { grid-template-columns: 1fr auto auto auto; }
+  .piglet-row .piglet-date { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── APIエンドポイント設定 ─────────────────────────────── -->
+<script>
+const API = "https://piglet-weight-api.YOUR_SUBDOMAIN.workers.dev";
+// ↑ wrangler deploy 後に実際のURLへ書き換えてください
+</script>
+
+<!-- ── トップバー ── -->
+<div id="topbar">
+  <div class="brand">
+    <span style="font-size:22px;">🐷</span>
+    <span class="brand-name">子豚体重管理</span>
+    <span class="badge">Farm Manager</span>
+  </div>
+  <div class="actions">
+    <button class="btn-icon" onclick="loadPens()" title="更新"><i class="ti ti-refresh" style="font-size:16px;"></i></button>
+    <button onclick="exportCSV()"><i class="ti ti-download" style="font-size:15px;"></i>CSV出力</button>
+  </div>
+</div>
+
+<!-- ── タブバー ── -->
+<div id="tabbar">
+  <button class="active" onclick="switchTab('pens', this)">豚房管理</button>
+  <button onclick="switchTab('record', this)">体重記録</button>
+  <button onclick="switchTab('graph', this)">グラフ</button>
+</div>
+
+<!-- ── コンテンツ ── -->
+<div id="content">
+
+  <!-- 豚房管理タブ -->
+  <div id="tab-pens" class="section active">
+    <div id="pen-grid" class="pen-grid">
+      <div class="loading-row"><span class="spinner"></span> 読み込み中...</div>
+    </div>
+    <div id="piglet-area" style="display:none;">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <div>
+            <span id="piglet-area-title" style="font-size:15px;font-weight:500;"></span>
+            <span id="piglet-count" class="badge-green" style="margin-left:8px;"></span>
+          </div>
+          <button class="btn-primary btn-sm" onclick="openModal('addPiglet')">
+            <i class="ti ti-plus" style="font-size:13px;"></i> 子豚追加
+          </button>
+        </div>
+        <div id="piglet-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 体重記録タブ -->
+  <div id="tab-record" class="section">
+    <div class="card">
+      <div style="font-size:15px;font-weight:500;margin-bottom:1rem;">体重を記録</div>
+      <div id="record-form-content"></div>
+    </div>
+  </div>
+
+  <!-- グラフタブ -->
+  <div id="tab-graph" class="section">
+    <div id="graph-content"></div>
+  </div>
+
+</div>
+
+<!-- ── モーダル ── -->
+<div id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div id="modal-box"></div>
+</div>
+
+<!-- ── トースト ── -->
+<div id="toast"></div>
+
+<script>
+// ── 状態 ──────────────────────────────────────────────────────
+let state = {
+  pens: [],
+  selectedPen: null,
+  piglets: [],
+  records: {},    // pigletId → [...]
+  currentTab: 'pens',
+};
+
+let wChart = null, aChart = null;
+let toastTimer = null;
+
+// ── ユーティリティ ────────────────────────────────────────────
+function today() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function notify(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.style.display = 'none', 3000);
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('#tabbar button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  state.currentTab = name;
+  if (name === 'record') renderRecordForm();
+  if (name === 'graph')  renderGraphTab();
+}
+
+function openModal(type, data) {
+  const box = document.getElementById('modal-box');
+  box.innerHTML = modalContent(type, data);
+  document.getElementById('modal-overlay').classList.add('open');
+  const first = box.querySelector('input');
+  if (first) setTimeout(() => first.focus(), 50);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+// ── API ──────────────────────────────────────────────────────
+async function apiFetch(method, path, body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(e.error || res.statusText);
+  }
+  if (method === 'DELETE') return null;
+  return res.json();
+}
+const apiGet  = path       => apiFetch('GET',    path);
+const apiPost = (path, b)  => apiFetch('POST',   path, b);
+const apiDel  = path       => apiFetch('DELETE', path);
+
+// ── 豚房 ─────────────────────────────────────────────────────
+async function loadPens() {
+  const grid = document.getElementById('pen-grid');
+  grid.innerHTML = '<div class="loading-row"><span class="spinner"></span> 読み込み中...</div>';
+  try {
+    state.pens = await apiGet('/api/pens');
+    renderPenGrid();
+  } catch(e) {
+    grid.innerHTML = `<div class="loading-row" style="color:#D85A30;">取得失敗: ${e.message}</div>`;
+  }
+}
+
+function renderPenGrid() {
+  const grid = document.getElementById('pen-grid');
+  grid.innerHTML = '';
+
+  state.pens.forEach(pen => {
+    const avg = pen.avg_weight_kg != null ? pen.avg_weight_kg : '--';
+    const card = document.createElement('div');
+    card.className = 'pen-card' + (state.selectedPen?.id === pen.id ? ' selected' : '');
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
+        <span style="font-size:15px;font-weight:500;">${pen.name}</span>
+        <button class="btn-ghost" onclick="event.stopPropagation();deletePen(${pen.id},'${pen.name.replace(/'/g,"\\'")}')">
+          <i class="ti ti-trash" style="font-size:14px;"></i>
+        </button>
+      </div>
+      <div class="pen-avg">${avg}<span> kg</span></div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px;">平均体重（最新）</div>
+      <div style="font-size:12px;color:var(--text2);"><strong style="color:var(--text);">${pen.piglet_count}</strong> 頭</div>`;
+    card.addEventListener('click', () => selectPen(pen));
+    grid.appendChild(card);
+  });
+
+  const addBtn = document.createElement('div');
+  addBtn.className = 'pen-card pen-add';
+  addBtn.innerHTML = `<i class="ti ti-plus" style="font-size:16px;"></i> 豚房を追加`;
+  addBtn.onclick = () => openModal('addPen');
+  grid.appendChild(addBtn);
+}
+
+async function selectPen(pen) {
+  state.selectedPen = pen;
+  renderPenGrid();
+  document.getElementById('piglet-area').style.display = 'block';
+  document.getElementById('piglet-area-title').textContent = pen.name + ' — 子豚一覧';
+  try {
+    state.piglets = await apiGet(`/api/pens/${pen.id}/piglets`);
+    renderPigletList();
+  } catch(e) { notify('子豚の取得失敗: ' + e.message); }
+}
+
+function renderPigletList() {
+  const list = document.getElementById('piglet-list');
+  const pen = state.selectedPen;
+  document.getElementById('piglet-count').textContent = state.piglets.length + '頭';
+
+  if (!state.piglets.length) {
+    list.innerHTML = '<div class="loading-row">子豚がいません。「子豚追加」で登録してください。</div>';
+    return;
+  }
+
+  list.innerHTML = state.piglets.map(p => `
+    <div class="piglet-row">
+      <span style="font-size:13px;">${p.name}</span>
+      <span style="font-size:14px;font-weight:500;white-space:nowrap;">${p.latest_weight != null ? p.latest_weight + ' kg' : '未記録'}</span>
+      <span class="piglet-date" style="font-size:12px;color:var(--text2);">${p.latest_date || ''}</span>
+      <button class="btn-secondary btn-sm" onclick="openModal('addRecord',${p.id})">記録</button>
+      <button class="btn-ghost" onclick="openModal('history',${p.id})" title="履歴">
+        <i class="ti ti-chart-line" style="font-size:14px;"></i>
+      </button>
+      <button class="btn-ghost" onclick="deletePiglet(${p.id},'${p.name.replace(/'/g,"\\'")}')">
+        <i class="ti ti-trash" style="font-size:14px;"></i>
+      </button>
+    </div>`).join('');
+}
+
+async function deletePen(id, name) {
+  if (!confirm(`「${name}」と全データを削除しますか？`)) return;
+  try {
+    await apiDel(`/api/pens/${id}`);
+    state.pens = state.pens.filter(p => p.id !== id);
+    if (state.selectedPen?.id === id) {
+      state.selectedPen = null;
+      state.piglets = [];
+      document.getElementById('piglet-area').style.display = 'none';
+    }
+    renderPenGrid();
+    notify('削除しました');
+  } catch(e) { notify('削除失敗: ' + e.message); }
+}
+
+async function deletePiglet(id, name) {
+  if (!confirm(`「${name}」を削除しますか？`)) return;
+  try {
+    await apiDel(`/api/piglets/${id}`);
+    state.piglets = state.piglets.filter(p => p.id !== id);
+    renderPigletList();
+    notify('削除しました');
+  } catch(e) { notify('削除失敗: ' + e.message); }
+}
+
+// ── 体重記録 ──────────────────────────────────────────────────
+function renderRecordForm() {
+  const el = document.getElementById('record-form-content');
+  if (!state.pens.length) {
+    el.innerHTML = '<div style="font-size:13px;color:var(--text2);">まず豚房を追加してください</div>';
+    return;
+  }
+  const pen = state.selectedPen || state.pens[0];
+  el.innerHTML = `
+    <div class="grid-2">
+      <div>
+        <label class="form-label">豚房</label>
+        <select id="rf-pen" onchange="onRecordPenChange()">
+          ${state.pens.map(p => `<option value="${p.id}" ${p.id===pen.id?'selected':''}>${p.name}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="form-label">子豚</label>
+        <select id="rf-piglet"></select>
+      </div>
+      <div>
+        <label class="form-label">体重 (kg)</label>
+        <input type="number" id="rf-weight" step="0.1" min="0" placeholder="0.0" />
+      </div>
+      <div>
+        <label class="form-label">記録日</label>
+        <input type="date" id="rf-date" value="${today()}" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">備考</label>
+      <input type="text" id="rf-note" placeholder="任意" />
+    </div>
+    <button class="btn-primary" style="width:100%;" onclick="saveRecord()">記録する</button>
+    <div id="rf-recent"></div>`;
+  loadRecordPiglets(pen.id);
+}
+
+async function loadRecordPiglets(penId) {
+  try {
+    const piglets = await apiGet(`/api/pens/${penId}/piglets`);
+    const sel = document.getElementById('rf-piglet');
+    if (!sel) return;
+    sel.innerHTML = piglets.map(p => `<option value="${p.id}">${p.name}</option>`).join('') || '<option value="">子豚なし</option>';
+    loadRecentRecords(penId, piglets);
+  } catch(e) {}
+}
+
+async function loadRecentRecords(penId, piglets) {
+  const el = document.getElementById('rf-recent');
+  if (!el) return;
+  const all = [];
+  for (const p of piglets.slice(0, 5)) {
+    try {
+      const recs = await apiGet(`/api/piglets/${p.id}/records`);
+      recs.slice(-3).forEach(r => all.push({ name: p.name, ...r }));
+    } catch(e) {}
+  }
+  all.sort((a, b) => b.recorded_at.localeCompare(a.recorded_at));
+  const recent = all.slice(0, 8);
+  if (!recent.length) return;
+  el.innerHTML = '<div style="font-size:12px;color:var(--text2);margin:1.5rem 0 8px;">最近の記録</div>' +
+    recent.map(r => `
+      <div class="record-row">
+        <span>${r.name}</span>
+        <span style="font-weight:500;">${r.weight_kg} kg</span>
+        <span style="color:var(--text2);">${r.recorded_at}</span>
+      </div>`).join('');
+}
+
+function onRecordPenChange() {
+  const penId = parseInt(document.getElementById('rf-pen').value);
+  loadRecordPiglets(penId);
+}
+
+async function saveRecord() {
+  const pigletId  = parseInt(document.getElementById('rf-piglet')?.value);
+  const weight_kg = parseFloat(document.getElementById('rf-weight')?.value);
+  const recorded_at = document.getElementById('rf-date')?.value;
+  const note      = document.getElementById('rf-note')?.value || '';
+  if (!pigletId || isNaN(weight_kg) || weight_kg <= 0 || !recorded_at) {
+    notify('豚房・子豚・体重・記録日を入力してください');
+    return;
+  }
+  try {
+    await apiPost(`/api/piglets/${pigletId}/records`, { weight_kg, recorded_at, note });
+    document.getElementById('rf-weight').value = '';
+    document.getElementById('rf-note').value = '';
+    await loadPens();
+    if (state.selectedPen) {
+      state.piglets = await apiGet(`/api/pens/${state.selectedPen.id}/piglets`);
+      renderPigletList();
+    }
+    notify('記録しました');
+    const penId = parseInt(document.getElementById('rf-pen').value);
+    const piglets = await apiGet(`/api/pens/${penId}/piglets`);
+    loadRecentRecords(penId, piglets);
+  } catch(e) { notify('記録失敗: ' + e.message); }
+}
+
+// ── グラフ ────────────────────────────────────────────────────
+async function renderGraphTab() {
+  const el = document.getElementById('graph-content');
+  if (!state.pens.length) {
+    el.innerHTML = '<div style="font-size:13px;color:var(--text2);">豚房がありません</div>';
+    return;
+  }
+  const pen = state.selectedPen || state.pens[0];
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:1rem;">
+      <label style="font-size:13px;color:var(--text2);">豚房:</label>
+      <select id="graph-pen" onchange="onGraphPenChange()" style="width:200px;">
+        ${state.pens.map(p => `<option value="${p.id}" ${p.id===pen.id?'selected':''}>${p.name}</option>`).join('')}
+      </select>
+    </div>
+    <div id="graph-metrics" class="metric-grid"></div>
+    <div class="card" style="margin-bottom:1rem;">
+      <div style="font-size:13px;font-weight:500;color:var(--text2);margin-bottom:1rem;">個体別体重推移</div>
+      <div class="chart-wrap" style="height:260px;"><canvas id="weightChart" role="img" aria-label="子豚個体別体重推移グラフ"></canvas></div>
+    </div>
+    <div class="card">
+      <div style="font-size:13px;font-weight:500;color:var(--text2);margin-bottom:1rem;">豚房平均体重</div>
+      <div class="chart-wrap" style="height:200px;"><canvas id="avgChart" role="img" aria-label="豚房平均体重グラフ"></canvas></div>
+    </div>`;
+  loadGraphData(pen.id);
+}
+
+async function onGraphPenChange() {
+  const penId = parseInt(document.getElementById('graph-pen').value);
+  loadGraphData(penId);
+}
+
+async function loadGraphData(penId) {
+  document.getElementById('graph-metrics').innerHTML = '<div class="loading-row"><span class="spinner"></span></div>';
+  try {
+    const piglets = await apiGet(`/api/pens/${penId}/piglets`);
+    const withRec = await Promise.all(
+      piglets.map(async p => ({ ...p, records: await apiGet(`/api/piglets/${p.id}/records`) }))
+    );
+    renderMetrics(withRec);
+    renderCharts(withRec);
+  } catch(e) { notify('グラフデータ取得失敗: ' + e.message); }
+}
+
+function renderMetrics(piglets) {
+  const all = piglets.flatMap(p => p.records.map(r => r.weight_kg));
+  const avg = all.length ? (all.reduce((a,b)=>a+b,0)/all.length).toFixed(1) : '--';
+  const max = all.length ? Math.max(...all).toFixed(1) : '--';
+  const min = all.length ? Math.min(...all).toFixed(1) : '--';
+  document.getElementById('graph-metrics').innerHTML =
+    [['頭数', piglets.length, '頭'], ['平均体重', avg, 'kg'], ['最大', max, 'kg'], ['最小', min, 'kg']]
+    .map(([label, val, unit]) => `
+      <div class="metric">
+        <div class="metric-label">${label}</div>
+        <div class="metric-value">${val}<span class="metric-unit"> ${unit}</span></div>
+      </div>`).join('');
+}
+
+function renderCharts(piglets) {
+  const COLORS = ['#1D9E75','#3266ad','#D85A30','#9E6B1D','#893599','#1D7E9E','#5C9E1D','#9E1D4A'];
+  const allDates = [...new Set(piglets.flatMap(p => p.records.map(r => r.recorded_at)))].sort();
+
+  if (wChart) { wChart.destroy(); wChart = null; }
+  const c1 = document.getElementById('weightChart');
+  if (c1) {
+    wChart = new Chart(c1, {
+      type: 'line',
+      data: {
+        labels: allDates,
+        datasets: piglets.filter(p => p.records.length).map((p, i) => ({
+          label: p.name,
+          data: allDates.map(d => { const r = p.records.find(r => r.recorded_at === d); return r ? r.weight_kg : null; }),
+          borderColor: COLORS[i % COLORS.length],
+          backgroundColor: COLORS[i % COLORS.length] + '22',
+          spanGaps: true, tension: 0.3, pointRadius: 4, borderWidth: 2,
+        }))
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 12 }, boxWidth: 10 } } },
+        scales: {
+          y: { ticks: { font: { size: 11 } } },
+          x: { ticks: { font: { size: 11 }, maxRotation: 45 } }
+        }
+      }
+    });
+  }
+
+  if (aChart) { aChart.destroy(); aChart = null; }
+  const avgDates = allDates.filter(d => piglets.some(p => p.records.some(r => r.recorded_at === d)));
+  const avgData = avgDates.map(d => {
+    const ws = piglets.flatMap(p => p.records.filter(r => r.recorded_at === d).map(r => r.weight_kg));
+    return ws.length ? parseFloat((ws.reduce((a,b)=>a+b,0)/ws.length).toFixed(2)) : null;
+  });
+  const c2 = document.getElementById('avgChart');
+  if (c2) {
+    aChart = new Chart(c2, {
+      type: 'bar',
+      data: { labels: avgDates, datasets: [{ label: '平均体重', data: avgData, backgroundColor: '#1D9E7566', borderColor: '#1D9E75', borderWidth: 1.5 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { ticks: { font: { size: 11 } } },
+          x: { ticks: { font: { size: 11 }, autoSkip: false, maxRotation: 45 } }
+        }
+      }
+    });
+  }
+}
+
+// ── CSV ──────────────────────────────────────────────────────
+function exportCSV() {
+  window.open(API + '/api/export/csv', '_blank');
+}
+
+// ── モーダル内容 ──────────────────────────────────────────────
+function modalContent(type, data) {
+  if (type === 'addPen') return `
+    <div class="modal-title">豚房を追加</div>
+    <div class="form-group">
+      <label class="form-label">豚房名 *</label>
+      <input type="text" id="m-pen-name" placeholder="例: A棟1号房" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">備考</label>
+      <input type="text" id="m-pen-note" placeholder="任意" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">キャンセル</button>
+      <button class="btn-primary" onclick="submitAddPen()">追加</button>
+    </div>`;
+
+  if (type === 'addPiglet') return `
+    <div class="modal-title">子豚を追加</div>
+    <div class="form-group">
+      <label class="form-label">個体名・番号 *</label>
+      <input type="text" id="m-piglet-name" placeholder="例: P-001" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">生年月日</label>
+      <input type="date" id="m-piglet-born" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">キャンセル</button>
+      <button class="btn-primary" onclick="submitAddPiglet()">追加</button>
+    </div>`;
+
+  if (type === 'addRecord') {
+    const pigletId = data;
+    const piglet = state.piglets.find(p => p.id === pigletId) || { name: '' };
+    return `
+      <div class="modal-title">体重を記録</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:1rem;">${piglet.name}</div>
+      <div class="grid-2">
+        <div>
+          <label class="form-label">体重 (kg) *</label>
+          <input type="number" id="m-weight" step="0.1" min="0" placeholder="0.0" />
+        </div>
+        <div>
+          <label class="form-label">記録日 *</label>
+          <input type="date" id="m-date" value="${today()}" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">備考</label>
+        <input type="text" id="m-note" placeholder="任意" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">キャンセル</button>
+        <button class="btn-primary" onclick="submitRecord(${pigletId})">記録する</button>
+      </div>`;
+  }
+
+  if (type === 'history') {
+    const pigletId = data;
+    const piglet = state.piglets.find(p => p.id === pigletId) || { name: '' };
+    setTimeout(() => loadHistory(pigletId), 0);
+    return `
+      <div class="modal-title">${piglet.name} — 記録履歴</div>
+      <div id="history-content" class="history-scroll">
+        <div class="loading-row"><span class="spinner"></span></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModal()">閉じる</button>
+      </div>`;
+  }
+
+  return '';
+}
+
+async function loadHistory(pigletId) {
+  const el = document.getElementById('history-content');
+  if (!el) return;
+  try {
+    const recs = await apiGet(`/api/piglets/${pigletId}/records`);
+    state.records[pigletId] = recs;
+    if (!recs.length) {
+      el.innerHTML = '<div style="font-size:13px;color:var(--text2);padding:1rem 0;">記録がありません</div>';
+      return;
+    }
+    el.innerHTML = [...recs].reverse().map(r => `
+      <div class="history-row">
+        <span style="font-size:13px;color:var(--text2);">${r.recorded_at}</span>
+        <span style="font-size:14px;font-weight:500;">${r.weight_kg} kg</span>
+        <button class="btn-ghost" onclick="deleteRecord(${r.id},${pigletId})">
+          <i class="ti ti-trash" style="font-size:14px;"></i>
+        </button>
+      </div>`).join('');
+  } catch(e) {
+    el.innerHTML = `<div style="font-size:13px;color:#D85A30;">${e.message}</div>`;
+  }
+}
+
+async function deleteRecord(recordId, pigletId) {
+  try {
+    await apiDel(`/api/records/${recordId}`);
+    await loadHistory(pigletId);
+    await loadPens();
+    if (state.selectedPen) {
+      state.piglets = await apiGet(`/api/pens/${state.selectedPen.id}/piglets`);
+      renderPigletList();
+    }
+    notify('記録を削除しました');
+  } catch(e) { notify('削除失敗: ' + e.message); }
+}
+
+// ── モーダル送信 ──────────────────────────────────────────────
+async function submitAddPen() {
+  const name = document.getElementById('m-pen-name')?.value.trim();
+  const note = document.getElementById('m-pen-note')?.value || '';
+  if (!name) { notify('豚房名を入力してください'); return; }
+  try {
+    const pen = await apiPost('/api/pens', { name, note });
+    state.pens.push(pen);
+    renderPenGrid();
+    closeModal();
+    notify(`「${pen.name}」を追加しました`);
+  } catch(e) { notify('追加失敗: ' + e.message); }
+}
+
+async function submitAddPiglet() {
+  const name    = document.getElementById('m-piglet-name')?.value.trim();
+  const born_at = document.getElementById('m-piglet-born')?.value || '';
+  if (!name) { notify('個体名を入力してください'); return; }
+  try {
+    const p = await apiPost(`/api/pens/${state.selectedPen.id}/piglets`, { name, born_at });
+    state.piglets.push(p);
+    renderPigletList();
+    closeModal();
+    notify(`「${p.name}」を追加しました`);
+  } catch(e) { notify('追加失敗: ' + e.message); }
+}
+
+async function submitRecord(pigletId) {
+  const weight_kg   = parseFloat(document.getElementById('m-weight')?.value);
+  const recorded_at = document.getElementById('m-date')?.value;
+  const note        = document.getElementById('m-note')?.value || '';
+  if (isNaN(weight_kg) || weight_kg <= 0 || !recorded_at) {
+    notify('体重と記録日を入力してください'); return;
+  }
+  try {
+    await apiPost(`/api/piglets/${pigletId}/records`, { weight_kg, recorded_at, note });
+    closeModal();
+    await loadPens();
+    if (state.selectedPen) {
+      state.piglets = await apiGet(`/api/pens/${state.selectedPen.id}/piglets`);
+      renderPigletList();
+    }
+    notify('記録しました');
+  } catch(e) { notify('記録失敗: ' + e.message); }
+}
+
+// ── Enter キー送信 ────────────────────────────────────────────
+document.getElementById('modal-overlay').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const btn = document.querySelector('#modal-box .btn-primary');
+  if (btn) btn.click();
+});
+
+// ── 初期化 ────────────────────────────────────────────────────
+loadPens();
+</script>
+</body>
+</html>
